@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Image upload</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 40rem;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        #gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+            gap: 1rem;
+        }
+
+        figure {
+            margin: 0;
+        }
+
+        figure img {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+        }
+
+        figcaption {
+            font-size: 0.85rem;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Image upload</h1>
+
+<form id="upload-form">
+    <label for="file">Choose a PNG or JPEG image (max 2 MB)</label>
+    <input type="file" id="file" accept="image/png, image/jpeg" required>
+    <button type="submit">Upload</button>
+</form>
+
+<p id="status" role="status"></p>
+
+<h2>Uploaded images</h2>
+<div id="gallery"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
