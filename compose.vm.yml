@@ -1,0 +1,44 @@
+# compose.vm.yml: what runs on the Azure VM. The app, which stores the images in Azure Blob Storage, and MySQL.
+# Copy it to the VM as compose.yml, together with your .env: see step 4g of docs/azure-setup.md.
+# The ${...} values come from .env (see .env.example), which Docker Compose reads from the same folder.
+# ${NAME:?message} stops with the message if NAME isn't set.
+# (compose.yml is for your own machine: only MySQL.)
+services:
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE in .env}   # The image that GitHub Actions builds (step 4f)
+    ports:
+      - "80:8080"
+    environment:
+      # Turns on the "azure" Spring profile: the images go to Azure Blob Storage (application-azure.properties).
+      SPRING_PROFILES_ACTIVE: azure
+      AZURE_STORAGE_ENDPOINT: ${AZURE_STORAGE_ENDPOINT:?Set AZURE_STORAGE_ENDPOINT in .env}
+      AZURE_STORAGE_CONTAINER: ${AZURE_STORAGE_CONTAINER:-images}
+      # No Azure keys or secrets: the app logs in with the VM's managed identity.
+
+      # Inside a container, "localhost" is the container itself: reach MySQL by its service name.
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/file_upload_demo
+      SPRING_DATASOURCE_USERNAME: ek
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.4
+    environment:                    # MySQL has no published port, so it isn't reachable from outside the VM.
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: file_upload_demo
+      MYSQL_USER: ek
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      # $$ keeps Compose from filling these in: the container uses its own MYSQL_USER and MYSQL_PASSWORD.
+      test: ["CMD-SHELL", "mysqladmin ping --host=localhost --user=$$MYSQL_USER --password=$$MYSQL_PASSWORD"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  db-data:

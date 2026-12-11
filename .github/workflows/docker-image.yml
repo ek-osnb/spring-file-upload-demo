@@ -1,0 +1,95 @@
+name: Docker image
+
+# Runs the tests, and if they pass, builds the app's Docker image and pushes it to GitHub Container
+# Registry (ghcr.io), on every push. The image is called ghcr.io/<owner>/<repository>, with these tags:
+#   latest          the newest build of the default branch (main)
+#   <branch name>   the newest build of that branch, e.g. feat/azure-blob-storage -> feat-azure-blob-storage
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch: # Also lets you start it by hand: Actions tab -> Docker image -> Run workflow
+
+permissions:
+  contents: read
+
+# Actions are pinned to a full commit SHA, not a tag like @v6: a tag can be moved to other code later,
+# a commit can't. The comment says which release the SHA is.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The tests need MySQL, like on your machine: the same database, user and password as compose.yml
+    services:
+      db:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ek
+          MYSQL_DATABASE: file_upload_demo
+          MYSQL_USER: ek
+          MYSQL_PASSWORD: ek
+        ports:
+          - 3306:3306
+        # The steps only start when MySQL accepts connections
+        options: >-
+          --health-cmd "mysqladmin ping --host=localhost --user=ek --password=ek"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up Java 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven # Reuse the downloaded dependencies from earlier runs
+
+      - name: Run the tests
+        run: ./mvnw -B test
+
+  build-and-push:
+    needs: test # Only build an image of code whose tests pass
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # Lets the built-in GITHUB_TOKEN push to ghcr.io, so no personal token is needed
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # QEMU lets the runner build for arm64 too, so the image runs on both Intel/AMD and ARM VMs
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Works out the image name (in lowercase, as Docker requires) and the tags listed above
+      - name: Choose image name and tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+
+      - name: Build and push the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Reuse layers from earlier runs, so builds get faster
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

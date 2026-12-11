@@ -1,0 +1,11 @@
+# Not needed to build the image (and keeps local files like .env out of it)
+.git/
+.idea/
+target/
+uploads/
+scripts/
+.env
+*.iml
+HELP.md
+.github/
+docs/
