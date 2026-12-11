@@ -6,8 +6,9 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * Abstraction for file storage.
  * <p>
- * {@link LocalFileStorage} uses local disk storage.
- * Can also be implemented with Azure Blob Storage, Amazon S3 bucket, etc.
+ * {@link LocalFileStorage} uses local disk storage. That's the default.
+ * {@link AzureBlobFileStorage} uses Azure Blob Storage, when the "azure" profile is active.
+ * Can also be implemented with Amazon S3 bucket, etc.
  */
 interface FileStorage {
 

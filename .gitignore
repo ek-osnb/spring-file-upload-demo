@@ -34,3 +34,6 @@ build/
 
 ### Uploaded files ###
 uploads/
+
+### Your own settings (see .env.example) ###
+.env

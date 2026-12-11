@@ -1,6 +1,7 @@
 package ek.osnb.demo.fileuploaddemo.images;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
@@ -15,7 +16,10 @@ import java.nio.file.Path;
 /**
  * Stores files in a folder locally. The folder is set by
  * {@code app.upload-dir} in application.properties.
+ * <p>
+ * Used when the "azure" profile is NOT active ({@code !azure}). See {@link AzureBlobFileStorage}.
  */
+@Profile("!azure")
 @Component
 class LocalFileStorage implements FileStorage {
     private final Path uploadDir;
